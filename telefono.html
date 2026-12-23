@@ -1,0 +1,148 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Tombola - Inserisci numero</title>
+<style>
+  * { box-sizing: border-box; }
+  body {
+    margin: 0; padding: 20px; min-height: 100vh;
+    background: #101820; color: #f5f5f5;
+    font-family: system-ui, -apple-system, "Segoe UI", sans-serif;
+  }
+  h1 { font-size: 22px; margin: 0 0 16px; }
+  form { display: flex; gap: 10px; }
+  input {
+    flex: 1; min-width: 0; font-size: 36px; text-align: center;
+    padding: 12px; border-radius: 12px; border: 2px solid #2b3b4a;
+    background: #1d2b38; color: #fff;
+  }
+  button {
+    font-size: 18px; padding: 14px 18px; border: 0; border-radius: 12px;
+    background: #ffd166; color: #101820; font-weight: 700; cursor: pointer;
+  }
+  button:disabled { opacity: .5; }
+  button.sec { background: #2b3b4a; color: #f5f5f5; }
+  .riga { display: flex; gap: 10px; margin-top: 12px; }
+  .riga button { flex: 1; }
+  #msg { min-height: 1.5em; margin: 16px 0; font-size: 18px; }
+  #msg.ok { color: #2ec4b6; }
+  #msg.err { color: #ff6b6b; }
+  #conteggio { font-size: 16px; opacity: .8; }
+  #ultimi { font-size: 18px; margin-top: 8px; }
+  #stato { font-size: 13px; opacity: .6; margin-top: 24px; }
+</style>
+</head>
+<body>
+<h1>Tombola</h1>
+<form id="f">
+  <input id="num" type="number" inputmode="numeric" min="1" max="90" placeholder="1–90" required autofocus>
+  <button id="invia" type="submit">Invia</button>
+</form>
+<div class="riga">
+  <button id="annulla" class="sec" type="button">Annulla ultimo</button>
+  <button id="nuova" class="sec" type="button">Nuova partita</button>
+</div>
+<div id="msg"></div>
+<div id="conteggio">Usciti: 0</div>
+<div id="ultimi"></div>
+<div id="stato"></div>
+
+<script>
+  // ---- Stato condiviso ----
+  const TOPIC = new URLSearchParams(location.search).get('c');
+  const BASE = TOPIC ? 'https://ntfy.sh/' + encodeURIComponent(TOPIC) : '';
+  let numeri = [];
+  const visti = new Set();
+  const idVisti = new Set();
+
+  function applica(testo) {
+    const t = (testo || '').trim().toLowerCase();
+    if (t === 'annulla') {
+      const x = numeri.pop();
+      if (x !== undefined) visti.delete(x);
+    } else if (t === 'nuova') {
+      numeri = []; visti.clear();
+    } else if (/^\d+$/.test(t)) {
+      const n = Number(t);
+      if (n >= 1 && n <= 90 && !visti.has(n)) { numeri.push(n); visti.add(n); }
+    } else {
+      return;
+    }
+    aggiorna();
+  }
+
+  function ascolta(onStato) {
+    if (!BASE) return;
+    const es = new EventSource(BASE + '/sse?since=all');
+    es.onopen = () => onStato(true);
+    es.onerror = () => onStato(false);
+    es.onmessage = (e) => {
+      let d;
+      try { d = JSON.parse(e.data); } catch (_) { return; }
+      if (d.event !== 'message' || idVisti.has(d.id)) return;
+      idVisti.add(d.id);
+      applica(d.message);
+    };
+  }
+
+  // ---- Interfaccia telefono ----
+  const f = document.getElementById('f');
+  const inp = document.getElementById('num');
+  const btnInvia = document.getElementById('invia');
+  const msg = document.getElementById('msg');
+
+  function mostra(t, ok) { msg.textContent = t; msg.className = ok ? 'ok' : 'err'; }
+
+  function aggiorna() {
+    document.getElementById('conteggio').textContent = 'Usciti: ' + numeri.length;
+    document.getElementById('ultimi').textContent = numeri.slice(-5).reverse().join('  ·  ');
+  }
+
+  async function invia(testo) {
+    if (!BASE) return mostra("Manca il canale nell'indirizzo", false);
+    try {
+      const r = await fetch(BASE, { method: 'POST', body: testo });
+      if (!r.ok) throw new Error('http ' + r.status);
+      return true;
+    } catch (_) {
+      mostra('Errore di invio, riprova', false);
+      return false;
+    }
+  }
+
+  f.addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const n = parseInt(inp.value, 10);
+    if (!(n >= 1 && n <= 90)) return mostra('Inserisci un numero da 1 a 90', false);
+    if (visti.has(n)) return mostra('Il ' + n + ' è già uscito', false);
+    btnInvia.disabled = true;
+    const ok = await invia(String(n));
+    btnInvia.disabled = false;
+    if (ok) {
+      mostra('Inviato: ' + n, true);
+      inp.value = '';
+    }
+    inp.focus();
+  });
+
+  document.getElementById('annulla').addEventListener('click', async () => {
+    if (await invia('annulla')) mostra('Annullato ultimo numero', true);
+  });
+
+  document.getElementById('nuova').addEventListener('click', async () => {
+    if (!confirm('Azzerare il tabellone per una nuova partita?')) return;
+    if (await invia('nuova')) mostra('Nuova partita avviata', true);
+  });
+
+  // ---- Avvio ----
+  const stato = document.getElementById('stato');
+  if (!TOPIC) {
+    stato.textContent = "Aggiungi ?c=NOME_CANALE all'indirizzo";
+  } else {
+    ascolta((ok) => { stato.textContent = ok ? 'collegato' : 'riconnessione…'; });
+  }
+</script>
+</body>
+</html>

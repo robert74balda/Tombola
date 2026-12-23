@@ -1,0 +1,117 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Tombola - Tabellone</title>
+<style>
+  * { box-sizing: border-box; }
+  body {
+    margin: 0; height: 100vh; padding: 2vh 3vw;
+    background: #101820; color: #f5f5f5;
+    font-family: system-ui, -apple-system, "Segoe UI", sans-serif;
+    display: flex; flex-direction: column;
+  }
+  header { display: flex; justify-content: space-between; align-items: center; font-size: 2.2vh; opacity: .85; }
+  .dot { display: inline-block; width: 1.6vh; height: 1.6vh; border-radius: 50%; background: #e63946; margin-right: 1vh; vertical-align: middle; }
+  .dot.on { background: #2ec4b6; }
+  main { flex: 1; min-height: 0; display: flex; gap: 3vw; align-items: stretch; margin-top: 2vh; }
+  #ultimo { width: 28vw; display: flex; flex-direction: column; justify-content: center; text-align: center; }
+  #ultimo .lab { font-size: 3vh; letter-spacing: .3em; opacity: .7; }
+  #num { font-size: 26vh; font-weight: 800; line-height: 1; color: #ffd166; }
+  #ultimi { font-size: 3vh; margin-top: 3vh; opacity: .85; }
+  #griglia {
+    flex: 1; min-width: 0; display: grid;
+    grid-template-columns: repeat(10, 1fr);
+    grid-template-rows: repeat(9, 1fr);
+    gap: .8vh;
+  }
+  .c {
+    display: flex; align-items: center; justify-content: center;
+    font-size: 3.6vh; font-weight: 700; border-radius: 1vh;
+    background: #1d2b38; color: #5d6f80;
+  }
+  .c.u { background: #ffd166; color: #101820; }
+</style>
+</head>
+<body>
+<header>
+  <span>Tombola</span>
+  <span><span class="dot" id="dot"></span><span id="stato">connessione…</span></span>
+</header>
+<main>
+  <div id="ultimo">
+    <div class="lab">ULTIMO NUMERO</div>
+    <div id="num">–</div>
+    <div id="ultimi"></div>
+  </div>
+  <div id="griglia"></div>
+</main>
+
+<script>
+  // ---- Stato condiviso ----
+  const TOPIC = new URLSearchParams(location.search).get('c');
+  const BASE = TOPIC ? 'https://ntfy.sh/' + encodeURIComponent(TOPIC) : '';
+  let numeri = [];          // numeri usciti, in ordine
+  const visti = new Set();  // per controllare i doppioni
+  const idVisti = new Set();// messaggi già elaborati
+
+  function applica(testo) {
+    const t = (testo || '').trim().toLowerCase();
+    if (t === 'annulla') {
+      const x = numeri.pop();
+      if (x !== undefined) visti.delete(x);
+    } else if (t === 'nuova') {
+      numeri = []; visti.clear();
+    } else if (/^\d+$/.test(t)) {
+      const n = Number(t);
+      if (n >= 1 && n <= 90 && !visti.has(n)) { numeri.push(n); visti.add(n); }
+    } else {
+      return;
+    }
+    aggiorna();
+  }
+
+  function ascolta(onStato) {
+    if (!BASE) return;
+    const es = new EventSource(BASE + '/sse?since=all');
+    es.onopen = () => onStato(true);
+    es.onerror = () => onStato(false);
+    es.onmessage = (e) => {
+      let d;
+      try { d = JSON.parse(e.data); } catch (_) { return; }
+      if (d.event !== 'message' || idVisti.has(d.id)) return;
+      idVisti.add(d.id);
+      applica(d.message);
+    };
+  }
+
+  // ---- Interfaccia tabellone ----
+  const griglia = document.getElementById('griglia');
+  for (let i = 1; i <= 90; i++) {
+    const d = document.createElement('div');
+    d.className = 'c'; d.id = 'c' + i; d.textContent = i;
+    griglia.appendChild(d);
+  }
+
+  function aggiorna() {
+    document.querySelectorAll('.c.u').forEach(e => e.classList.remove('u'));
+    numeri.forEach(n => document.getElementById('c' + n).classList.add('u'));
+    const ult = numeri[numeri.length - 1];
+    document.getElementById('num').textContent = ult !== undefined ? ult : '–';
+    document.getElementById('ultimi').textContent = numeri.slice(-5).reverse().join('  ·  ');
+  }
+
+  const dot = document.getElementById('dot');
+  const stato = document.getElementById('stato');
+  if (!TOPIC) {
+    stato.textContent = "Aggiungi ?c=NOME_CANALE all'indirizzo";
+  } else {
+    ascolta((ok) => {
+      dot.classList.toggle('on', ok);
+      stato.textContent = ok ? 'collegato' : 'riconnessione…';
+    });
+  }
+</script>
+</body>
+</html>
