@@ -77,7 +77,8 @@
 <script>
   // ---- Stato condiviso ----
   const TOPIC = new URLSearchParams(location.search).get('c');
-  const BASE = TOPIC ? 'https://ntfy.sh/' + encodeURIComponent(TOPIC) : '';
+  const DB = 'https://tombola-217c3-default-rtdb.europe-west1.firebasedatabase.app';
+  const BASE = TOPIC ? DB + '/partite/' + TOPIC.replace(/[^a-zA-Z0-9_-]/g, '') + '/eventi' : '';
   const CHIAVE = 'tombola-cartella-' + (TOPIC || '');
   const AVVIO = Date.now() / 1000;  // i messaggi più vecchi non fanno lampeggiare
   const visti = new Set();
@@ -120,18 +121,28 @@
   let numeri = [];
   function lastNumero() { return numeri[numeri.length - 1]; }
 
+  const AVVIO_MS = Date.now();
+  function reset() { numeri = []; visti.clear(); idVisti.clear(); aggiorna(); }
+  function eventoNuovo(k, v) {
+    if (!v || idVisti.has(k)) return;
+    idVisti.add(k);
+    applica(v.m, (v.t || 0) >= AVVIO_MS - 3000);
+  }
+  function gestisciEvento(ev) {
+    if (ev.path === '/') {
+      if (ev.data === null) return reset();
+      Object.keys(ev.data).sort().forEach(k => eventoNuovo(k, ev.data[k]));
+    } else if (ev.data !== null) {
+      eventoNuovo(ev.path.slice(1), ev.data);
+    }
+  }
   function ascolta(onStato) {
     if (!BASE) return;
-    const es = new EventSource(BASE + '/sse?since=all');
+    const es = new EventSource(BASE + '.json');
     es.onopen = () => onStato(true);
     es.onerror = () => onStato(false);
-    es.onmessage = (e) => {
-      let d;
-      try { d = JSON.parse(e.data); } catch (_) { return; }
-      if (d.event !== 'message' || idVisti.has(d.id)) return;
-      idVisti.add(d.id);
-      applica(d.message, d.time >= AVVIO - 3);
-    };
+    es.addEventListener('put', e => gestisciEvento(JSON.parse(e.data)));
+    es.addEventListener('patch', e => gestisciEvento(JSON.parse(e.data)));
   }
 
   // ---- Interfaccia giocatore ----

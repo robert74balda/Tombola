@@ -56,7 +56,8 @@
 <script>
   // ---- Stato condiviso ----
   const TOPIC = new URLSearchParams(location.search).get('c');
-  const BASE = TOPIC ? 'https://ntfy.sh/' + encodeURIComponent(TOPIC) : '';
+  const DB = 'https://tombola-217c3-default-rtdb.europe-west1.firebasedatabase.app';
+  const BASE = TOPIC ? DB + '/partite/' + TOPIC.replace(/[^a-zA-Z0-9_-]/g, '') + '/eventi' : '';
   let numeri = [];
   const visti = new Set();
   const idVisti = new Set();
@@ -90,18 +91,28 @@
     aggiorna();
   }
 
+  const AVVIO_MS = Date.now();
+  function reset() { numeri = []; visti.clear(); idVisti.clear(); aggiorna(); }
+  function eventoNuovo(k, v) {
+    if (!v || idVisti.has(k)) return;
+    idVisti.add(k);
+    applica(v.m, (v.t || 0) >= AVVIO_MS - 3000);
+  }
+  function gestisciEvento(ev) {
+    if (ev.path === '/') {
+      if (ev.data === null) return reset();
+      Object.keys(ev.data).sort().forEach(k => eventoNuovo(k, ev.data[k]));
+    } else if (ev.data !== null) {
+      eventoNuovo(ev.path.slice(1), ev.data);
+    }
+  }
   function ascolta(onStato) {
     if (!BASE) return;
-    const es = new EventSource(BASE + '/sse?since=all');
+    const es = new EventSource(BASE + '.json');
     es.onopen = () => onStato(true);
     es.onerror = () => onStato(false);
-    es.onmessage = (e) => {
-      let d;
-      try { d = JSON.parse(e.data); } catch (_) { return; }
-      if (d.event !== 'message' || idVisti.has(d.id)) return;
-      idVisti.add(d.id);
-      applica(d.message);
-    };
+    es.addEventListener('put', e => gestisciEvento(JSON.parse(e.data)));
+    es.addEventListener('patch', e => gestisciEvento(JSON.parse(e.data)));
   }
 
   // ---- Interfaccia telefono ----
@@ -126,7 +137,7 @@
     const tentativi = /^\d+$/.test(testo) ? 3 : 1;
     for (let k = 1; k <= tentativi; k++) {
       try {
-        const r = await fetch(BASE, { method: 'POST', body: testo });
+        const r = await fetch(BASE + '.json', { method: 'POST', body: JSON.stringify({ m: testo, t: Date.now() }) });
         if (!r.ok) throw new Error('http ' + r.status);
         return true;
       } catch (e) {
@@ -174,7 +185,8 @@
 
   document.getElementById('nuova').addEventListener('click', async () => {
     if (!confirm('Azzerare il tabellone per una nuova partita?')) return;
-    if (await invia('nuova')) mostra('Nuova partita avviata', true);
+    const ok = await fetch(BASE + '.json', { method: 'DELETE' }).then(r => r.ok).catch(() => false);
+    if (ok) mostra('Nuova partita avviata', true);
   });
 
   // ---- Avvio ----
