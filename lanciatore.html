@@ -68,6 +68,7 @@
   const DB = 'https://tombola-217c3-default-rtdb.europe-west1.firebasedatabase.app';
   const BASE = TOPIC ? DB + '/partite/' + TOPIC.replace(/[^a-zA-Z0-9_-]/g, '') + '/eventi' : '';
   const CARTE = BASE ? BASE.replace(/\/eventi$/, '/cartelle') : '';
+  const PARTITA = BASE ? BASE.replace(/\/eventi$/, '/partita') : '';
   let numeri = [];
   const visti = new Set();
   const idVisti = new Set();
@@ -329,9 +330,27 @@
 
   document.getElementById('nuova').addEventListener('click', async () => {
     if (!confirm('Azzerare il tabellone per una nuova partita?')) return;
-    const ok = await fetch(BASE + '.json', { method: 'DELETE' }).then(r => r.ok).catch(() => false);
+    const nuovaId = 'p' + Date.now().toString(36);
+    const ok = await fetch(PARTITA + '.json', { method: 'PUT', body: JSON.stringify(nuovaId) })
+      .then(r => r.ok).catch(() => false);
+    if (ok) await fetch(BASE + '.json', { method: 'DELETE' }).catch(() => {});
     if (ok) mostra('Nuova partita avviata', true);
   });
+
+  // ---- Partita corrente (cambia con "Nuova partita") ----
+  let partitaCorrente = null;
+  function idPartita() { return partitaCorrente || 'base'; }
+  function ascoltaPartita() {
+    if (!PARTITA) return;
+    const es = new EventSource(PARTITA + '.json');
+    es.addEventListener('put', e => {
+      const ev = JSON.parse(e.data);
+      partitaCorrente = ev.data;
+      aggiornaPartita();
+    });
+  }
+
+  function aggiornaPartita() { renderPremi(); }
 
   // ---- Cartelle dei giocatori e premi ----
   const carteGiocatori = {}; // id -> {l: etichetta, c: "27 valori separati da virgola"}
@@ -345,7 +364,7 @@
   function calcolaPremi() {
     const esiti = {};
     const estratti = new Set();
-    const carte = Object.values(carteGiocatori);
+    const carte = Object.values(carteGiocatori).filter(c => c.p === idPartita());
     for (const n of numeri) {
       estratti.add(n);
       for (const [nome, soglia] of PREMI) {
@@ -370,6 +389,10 @@
     const box = document.getElementById('premi');
     const esiti = calcolaPremi();
     box.innerHTML = '';
+    const inGioco = Object.values(carteGiocatori).filter(c => c.p === idPartita()).length;
+    const cnt = document.createElement('div');
+    cnt.textContent = 'Cartelle in gioco: ' + inGioco;
+    box.appendChild(cnt);
     PREMI.forEach(([nome]) => {
       const riga = document.createElement('div');
       riga.textContent = nome + ': ' + (esiti[nome] ? esiti[nome].join(', ') : '–');
@@ -411,6 +434,7 @@
 
   // ---- Avvio ----
   ascoltaCarte();
+  ascoltaPartita();
   const stato = document.getElementById('stato');
   if (!TOPIC) {
     stato.textContent = "Aggiungi ?c=NOME_CANALE all'indirizzo";

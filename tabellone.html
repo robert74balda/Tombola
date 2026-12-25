@@ -75,6 +75,7 @@
   const DB = 'https://tombola-217c3-default-rtdb.europe-west1.firebasedatabase.app';
   const BASE = TOPIC ? DB + '/partite/' + TOPIC.replace(/[^a-zA-Z0-9_-]/g, '') + '/eventi' : '';
   const CARTE = BASE ? BASE.replace(/\/eventi$/, '/cartelle') : '';
+  const PARTITA = BASE ? BASE.replace(/\/eventi$/, '/partita') : '';
   const AVVIO_MS = Date.now();
   let numeri = [];
   const visti = new Set();
@@ -316,6 +317,21 @@
     });
   }
 
+  // ---- Partita corrente (cambia con "Nuova partita") ----
+  let partitaCorrente = null;
+  function idPartita() { return partitaCorrente || 'base'; }
+  function ascoltaPartita() {
+    if (!PARTITA) return;
+    const es = new EventSource(PARTITA + '.json');
+    es.addEventListener('put', e => {
+      const ev = JSON.parse(e.data);
+      partitaCorrente = ev.data;
+      aggiornaPartita();
+    });
+  }
+
+  function aggiornaPartita() { renderPremi(); }
+
   // ---- Cartelle dei giocatori e premi ----
   const carteGiocatori = {};
   const PREMI = [['Ambo', 2], ['Terno', 3], ['Quaterna', 4], ['Cinquina', 5], ['Tombola', 15]];
@@ -323,7 +339,7 @@
   function calcolaPremi() {
     const esiti = {};
     const estratti = new Set();
-    const carte = Object.values(carteGiocatori);
+    const carte = Object.values(carteGiocatori).filter(c => c.p === idPartita());
     for (const n of numeri) {
       estratti.add(n);
       for (const [nome, soglia] of PREMI) {
@@ -352,6 +368,9 @@
     titolo.className = 'titolo';
     titolo.textContent = 'PREMI';
     box.appendChild(titolo);
+    const cnt = document.createElement('div');
+    cnt.textContent = 'Cartelle in gioco: ' + Object.values(carteGiocatori).filter(c => c.p === idPartita()).length;
+    box.appendChild(cnt);
     PREMI.forEach(([nome]) => {
       const riga = document.createElement('div');
       riga.textContent = nome + ': ' + (esiti[nome] ? esiti[nome].join(', ') : '–');
@@ -398,6 +417,7 @@
       stato.textContent = ok ? 'collegato' : 'riconnessione…';
     });
     ascoltaCarte();
+    ascoltaPartita();
   }
 </script>
 </body>

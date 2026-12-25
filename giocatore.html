@@ -24,6 +24,9 @@
   }
   #crea { display: none; }
   #cartelle { display: none; }
+  #conferma { display: none; }
+  #conferma p { font-size: 18px; margin: 0 0 6px; }
+  button.sec { background: #2b3b4a; color: #f5f5f5; }
   #avviso { font-size: 18px; color: #ff6b6b; margin: 12px 0; min-height: 1.2em; }
   #msg { min-height: 1.4em; margin-top: 10px; font-size: 16px; color: #ff6b6b; }
 
@@ -72,6 +75,12 @@
   <button id="btnCrea" type="button">Crea le cartelle</button>
 </div>
 
+<div id="conferma">
+  <p>È iniziata una nuova partita. Vuoi partecipare?</p>
+  <button id="btnSi" type="button">Sì, partecipo</button>
+  <button id="btnNo" class="sec" type="button">No, questa volta no</button>
+</div>
+
 <div id="avviso"></div>
 <div id="msg"></div>
 
@@ -88,6 +97,7 @@
   const DB = 'https://tombola-217c3-default-rtdb.europe-west1.firebasedatabase.app';
   const BASE = TOPIC ? DB + '/partite/' + TOPIC.replace(/[^a-zA-Z0-9_-]/g, '') + '/eventi' : '';
   const CARTE = BASE ? BASE.replace(/\/eventi$/, '/cartelle') : '';
+  const PARTITA = BASE ? BASE.replace(/\/eventi$/, '/partita') : '';
   const CHIAVE = 'tombola-giocatore2-' + (TOPIC || '');
   const AVVIO_MS = Date.now();
   let numeri = [];
@@ -316,15 +326,18 @@
     aggiornaColori();
   }
 
-  // Le cartelle si creano solo finché non è uscito nessun numero
+  // Le cartelle valgono solo per la partita a cui il giocatore ha confermato di partecipare
   function renderForm() {
     const inCorso = visti.size > 0;
     const haCarte = !!(dati && dati.carte && dati.carte.length);
-    document.getElementById('crea').style.display = inCorso ? 'none' : 'block';
+    const confermata = haCarte && dati.partita === idPartita();
+    const chiedi = haCarte && !confermata && !inCorso;
+    document.getElementById('conferma').style.display = chiedi ? 'block' : 'none';
+    document.getElementById('crea').style.display = (!inCorso && !chiedi) ? 'block' : 'none';
     document.getElementById('btnCrea').textContent = haCarte ? 'Ricrea le cartelle' : 'Crea le cartelle';
     document.getElementById('avviso').textContent =
-      (inCorso && !haCarte) ? 'La partita è già iniziata: non è più possibile entrare.' : '';
-    document.getElementById('cartelle').style.display = haCarte ? 'block' : 'none';
+      (inCorso && !confermata) ? 'La partita è già iniziata: non è più possibile entrare.' : '';
+    document.getElementById('cartelle').style.display = (haCarte && confermata) ? 'block' : 'none';
   }
 
   // ---- Cartella: 3 righe x 9 colonne, 5 numeri per riga ----
@@ -378,12 +391,12 @@
         const label = nome + (quante > 1 ? ' – cartella ' + (i + 1) : '');
         const r = await fetch(CARTE + '/' + id + '.json', {
           method: 'PUT',
-          body: JSON.stringify({ l: label, c: celle.join(',') })
+          body: JSON.stringify({ l: label, c: celle.join(','), p: idPartita() })
         });
         if (!r.ok) throw new Error('http ' + r.status);
         nuove.push({ id: id, celle: celle });
       }
-      dati = { nome: nome, carte: nuove };
+      dati = { nome: nome, carte: nuove, partita: idPartita() };
       salvaDati(dati);
       renderCarte();
     } catch (e) {
@@ -392,6 +405,42 @@
       btn.disabled = false;
       renderForm();
     }
+  });
+
+  // ---- Partita corrente (cambia con "Nuova partita") ----
+  let partitaCorrente = null;
+  function idPartita() { return partitaCorrente || 'base'; }
+  function ascoltaPartita() {
+    if (!PARTITA) return;
+    const es = new EventSource(PARTITA + '.json');
+    es.addEventListener('put', e => {
+      const ev = JSON.parse(e.data);
+      partitaCorrente = ev.data;
+      aggiornaPartita();
+    });
+  }
+
+  function aggiornaPartita() { renderForm(); }
+
+  document.getElementById('btnSi').addEventListener('click', async () => {
+    if (!dati || !dati.carte || visti.size > 0) return;
+    msg.textContent = '';
+    try {
+      const rs = await Promise.all(dati.carte.map(c => fetch(CARTE + '/' + c.id + '/p.json', {
+        method: 'PUT', body: JSON.stringify(idPartita())
+      })));
+      if (rs.some(r => !r.ok)) throw new Error('http');
+      dati.partita = idPartita();
+      salvaDati(dati);
+    } catch (e) {
+      msg.textContent = 'Non sono riuscito a confermare, riprova';
+    }
+    renderCarte();
+    renderForm();
+  });
+
+  document.getElementById('btnNo').addEventListener('click', () => {
+    msg.textContent = 'Non partecipi a questa partita. Puoi cambiare idea finché non esce il primo numero.';
   });
 
   // ---- Avvio ----
@@ -403,6 +452,7 @@
     stato.textContent = "Aggiungi ?c=NOME_CANALE all'indirizzo";
   } else {
     ascolta((ok) => { stato.textContent = ok ? 'collegato' : 'riconnessione…'; });
+    ascoltaPartita();
   }
 </script>
 </body>
