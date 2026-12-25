@@ -74,6 +74,107 @@
     "Il palazzo", "Persona senza princìpi", "La meraviglia", "L'ospedale", "La grotta", "Pulcinella", "La fontana", "I diavoli", "La bella ragazza", "Il ladro",
     "La bocca", "I fiori", "La tavola imbandita", "Il maltempo", "La chiesa", "Le anime del purgatorio", "Il negozio", "I pidocchi", "I caciocavalli", "La vecchia",
     "La paura"];
+  // Nomi napoletani, numeri 1-90 (indice = numero)
+  const SMORFIA_NA = [
+    "",
+    "L'Italia",
+    "'A piccerella",
+    "'A gatta",
+    "'O puorco",
+    "'A mano",
+    "Parte intima femminile",
+    "'O vaso 'e creta",
+    "'A Madonna",
+    "'A figliolanza",
+    "'E fasule",
+    "'E surice",
+    "'O surdato",
+    "Sant'Antonio",
+    "'O 'mbriaco",
+    "'O guaglione",
+    "'O sedere",
+    "'A disgrazia",
+    "'O sango",
+    "'A risata",
+    "'A festa",
+    "'A femmena annura",
+    "'O pazzo",
+    "'O scemo",
+    "'E guardie",
+    "'A Natale",
+    "'A nennella",
+    "'O vaso 'e notte",
+    "'O seno",
+    "Parte intima maschile",
+    "Parte intima",
+    "'O padrone 'e casa",
+    "'O capitone",
+    "'Gli anni 'e Cristo",
+    "'A capa",
+    "'L'aucelluzzo",
+    "'E castagnette",
+    "'O monaco",
+    "'E mazzate",
+    "'O cappio 'o cuollo",
+    "'A noia",
+    "'O curtiello",
+    "'O cafè",
+    "'A donna 'e fora 'o barcone",
+    "'A prigione",
+    "'O vino buono",
+    "'E solde",
+    "'O muorto",
+    "'O muorto che parla",
+    "'A carne",
+    "'O pane",
+    "'O giardino",
+    "'A mamma",
+    "'O vecchio",
+    "'O cappello",
+    "'A museca",
+    "'A caduta",
+    "'O gobbo",
+    "'O paccotto",
+    "'E capille",
+    "'O lamento",
+    "'O cacciatore",
+    "'O muorto ammazzato",
+    "'A zita",
+    "'A marsina",
+    "'O chianto",
+    "'E doje zitelle",
+    "'O totano 'int' 'a chitarra",
+    "'A zuppa cotta",
+    "Sottosopra",
+    "'O palazzo",
+    "Persona senza princìpi",
+    "'A meraviglia",
+    "'L'ospedale",
+    "'A grotta",
+    "Pulcinella",
+    "'A fontana",
+    "'E diavule",
+    "'A bella figliola",
+    "'O mariuolo",
+    "'A bocca",
+    "'E ciure",
+    "'A tavula 'mbandita",
+    "'O malotiempo",
+    "'A chiesa",
+    "'E anime 'o priatorio",
+    "'A butteca",
+    "'E pedocchie",
+    "'E caciocavalle",
+    "'A vecchia",
+    "'A paura"
+  ];
+  // Testo mostrato: nome napoletano e traduzione italiana
+  function nomeSmorfia(n) {
+    if (!n) return '';
+    const na = SMORFIA_NA[n], it = SMORFIA[n];
+    return na.toLowerCase() === it.toLowerCase() ? it : na + ' (' + it + ')';
+  }
+
 
   function applica(testo) {
     const raw = (testo || '').trim();
@@ -129,7 +230,7 @@
     document.getElementById('conteggio').textContent = 'Usciti: ' + numeri.length + ' / 90';
     document.getElementById('ultimi').textContent = numeri.slice(-5).reverse().join('  ·  ');
     const ultN = numeri[numeri.length - 1];
-    document.getElementById('smorfia').textContent = ultN !== undefined ? SMORFIA[ultN] : '';
+    document.getElementById('smorfia').textContent = ultN !== undefined ? nomeSmorfia(ultN) : '';
     renderPremi();
   }
 
@@ -211,7 +312,7 @@
     await new Promise(r => setTimeout(r, 2500));
     const ok = await invia(String(n));
     btn.disabled = false;
-    if (ok) mostra('Estratto: ' + n + ' – ' + SMORFIA[n], true);
+    if (ok) mostra('Estratto: ' + n + ' – ' + nomeSmorfia(n), true);
   });
 
   document.getElementById('annulla').addEventListener('click', async () => {
