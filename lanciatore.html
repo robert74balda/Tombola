@@ -131,11 +131,11 @@
         return true;
       } catch (e) {
         if (k === tentativi) {
-          mostra('Invio non riuscito, riprova tra qualche secondo', false);
+          mostra('Invio non riuscito: attendi 30 secondi e riprova', false);
           return false;
         }
-        mostra('Connessione lenta, nuovo tentativo…', false);
-        await new Promise(res => setTimeout(res, 3000 * k));
+        mostra('Invio rifiutato, nuovo tentativo tra poco…', false);
+        await new Promise(res => setTimeout(res, 8000 * k));
       }
     }
     return false;
