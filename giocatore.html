@@ -87,12 +87,13 @@
   const TOPIC = new URLSearchParams(location.search).get('c');
   const DB = 'https://tombola-217c3-default-rtdb.europe-west1.firebasedatabase.app';
   const BASE = TOPIC ? DB + '/partite/' + TOPIC.replace(/[^a-zA-Z0-9_-]/g, '') + '/eventi' : '';
-  const CHIAVE = 'tombola-giocatore-' + (TOPIC || '');
+  const CARTE = BASE ? BASE.replace(/\/eventi$/, '/cartelle') : '';
+  const CHIAVE = 'tombola-giocatore2-' + (TOPIC || '');
   const AVVIO_MS = Date.now();
   let numeri = [];
   const visti = new Set();
   const idVisti = new Set();
-  let dati = null; // {nome, carte: [celle, ...]} celle = 27 valori, 0 = vuota
+  let dati = null; // {nome, carte: [{id, celle}]} celle = 27 valori, 0 = vuota
 
   // Smorfia napoletana, numeri 1-90 (indice = numero)
   const SMORFIA = ["", "L'Italia", "La bambina", "Il gatto", "Il maiale", "La mano", "Parte intima femminile", "Il vaso di creta", "La Madonna", "I figli",
@@ -191,7 +192,8 @@
   function renderCarte() {
     const box = document.getElementById('blocchi');
     box.innerHTML = '';
-    dati.carte.forEach((celle, i) => {
+    dati.carte.forEach((cart, i) => {
+      const celle = cart.celle;
       const blocco = document.createElement('div');
       blocco.className = 'card';
       const h = document.createElement('div');
@@ -255,16 +257,40 @@
     return celle;
   }
 
-  document.getElementById('btnCrea').addEventListener('click', () => {
+  document.getElementById('btnCrea').addEventListener('click', async () => {
     msg.textContent = '';
     if (visti.size > 0) return;
+    if (!CARTE) { msg.textContent = "Manca il canale nell'indirizzo"; return; }
     const nome = document.getElementById('nome').value.trim().slice(0, 20);
     if (!nome) { msg.textContent = 'Scrivi il tuo nome'; return; }
     const quante = Number(document.getElementById('quante').value);
-    dati = { nome: nome, carte: Array.from({ length: quante }, () => creaCarta()) };
-    salvaDati(dati);
-    renderCarte();
-    renderForm();
+    const btn = document.getElementById('btnCrea');
+    btn.disabled = true;
+    try {
+      if (dati && dati.carte) {
+        await Promise.all(dati.carte.map(c => fetch(CARTE + '/' + c.id + '.json', { method: 'DELETE' })));
+      }
+      const nuove = [];
+      for (let i = 0; i < quante; i++) {
+        const id = 'c' + Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
+        const celle = creaCarta();
+        const label = nome + (quante > 1 ? ' – cartella ' + (i + 1) : '');
+        const r = await fetch(CARTE + '/' + id + '.json', {
+          method: 'PUT',
+          body: JSON.stringify({ l: label, c: celle.join(',') })
+        });
+        if (!r.ok) throw new Error('http ' + r.status);
+        nuove.push({ id: id, celle: celle });
+      }
+      dati = { nome: nome, carte: nuove };
+      salvaDati(dati);
+      renderCarte();
+    } catch (e) {
+      msg.textContent = 'Non sono riuscito a salvare le cartelle, riprova';
+    } finally {
+      btn.disabled = false;
+      renderForm();
+    }
   });
 
   // ---- Avvio ----

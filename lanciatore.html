@@ -48,7 +48,8 @@
   <button id="nuova" class="sec" type="button">Nuova partita</button>
 </div>
 <div id="msg"></div>
-<div id="conteggio">Usciti: 0</div>
+<div id="conteggio">Usciti: 0 / 90</div>
+<div id="premi" style="margin-top:18px;font-size:18px;line-height:1.6;"></div>
 <div id="ultimi"></div>
 <div id="smorfia" style="font-size:20px;margin-top:8px;color:#2ec4b6;min-height:1.2em;"></div>
 <div id="stato"></div>
@@ -58,6 +59,7 @@
   const TOPIC = new URLSearchParams(location.search).get('c');
   const DB = 'https://tombola-217c3-default-rtdb.europe-west1.firebasedatabase.app';
   const BASE = TOPIC ? DB + '/partite/' + TOPIC.replace(/[^a-zA-Z0-9_-]/g, '') + '/eventi' : '';
+  const CARTE = BASE ? BASE.replace(/\/eventi$/, '/cartelle') : '';
   let numeri = [];
   const visti = new Set();
   const idVisti = new Set();
@@ -124,10 +126,11 @@
   function mostra(t, ok) { msg.textContent = t; msg.className = ok ? 'ok' : 'err'; }
 
   function aggiorna() {
-    document.getElementById('conteggio').textContent = 'Usciti: ' + numeri.length;
+    document.getElementById('conteggio').textContent = 'Usciti: ' + numeri.length + ' / 90';
     document.getElementById('ultimi').textContent = numeri.slice(-5).reverse().join('  ·  ');
     const ultN = numeri[numeri.length - 1];
     document.getElementById('smorfia').textContent = ultN !== undefined ? SMORFIA[ultN] : '';
+    renderPremi();
   }
 
   async function invia(testo) {
@@ -221,7 +224,70 @@
     if (ok) mostra('Nuova partita avviata', true);
   });
 
+  // ---- Cartelle dei giocatori e premi ----
+  const carteGiocatori = {}; // id -> {l: etichetta, c: "27 valori separati da virgola"}
+  const PREMI = [['Ambo', 2], ['Terno', 3], ['Quaterna', 4], ['Cinquina', 5], ['Tombola', 15]];
+
+  function valoriCarta(carta) {
+    return carta.c.split(',').map(Number).filter(v => v > 0);
+  }
+
+  // Ricalcola i premi rileggendo i numeri nell'ordine di uscita
+  function calcolaPremi() {
+    const esiti = {};
+    const estratti = new Set();
+    const carte = Object.values(carteGiocatori);
+    for (const n of numeri) {
+      estratti.add(n);
+      for (const [nome, soglia] of PREMI) {
+        if (esiti[nome]) continue;
+        const vincitori = carte.filter(carta => {
+          const celle = carta.c.split(',').map(Number);
+          if (nome === 'Tombola') return valoriCarta(carta).every(v => estratti.has(v));
+          let massimo = 0;
+          for (let r = 0; r < 3; r++) {
+            const usciti = celle.slice(r * 9, r * 9 + 9).filter(v => v > 0 && estratti.has(v)).length;
+            if (usciti > massimo) massimo = usciti;
+          }
+          return massimo >= soglia;
+        }).map(carta => carta.l);
+        if (vincitori.length) esiti[nome] = vincitori;
+      }
+    }
+    return esiti;
+  }
+
+  function renderPremi() {
+    const box = document.getElementById('premi');
+    const esiti = calcolaPremi();
+    box.innerHTML = '';
+    PREMI.forEach(([nome]) => {
+      const riga = document.createElement('div');
+      riga.textContent = nome + ': ' + (esiti[nome] ? esiti[nome].join(', ') : '–');
+      box.appendChild(riga);
+    });
+  }
+
+  function ascoltaCarte() {
+    if (!CARTE) return;
+    const es = new EventSource(CARTE + '.json');
+    const gestisci = (ev) => {
+      if (ev.path === '/') {
+        Object.keys(carteGiocatori).forEach(k => delete carteGiocatori[k]);
+        if (ev.data) Object.keys(ev.data).forEach(k => { carteGiocatori[k] = ev.data[k]; });
+      } else {
+        const k = ev.path.slice(1);
+        if (ev.data === null) delete carteGiocatori[k];
+        else carteGiocatori[k] = ev.data;
+      }
+      renderPremi();
+    };
+    es.addEventListener('put', e => gestisci(JSON.parse(e.data)));
+    es.addEventListener('patch', e => gestisci(JSON.parse(e.data)));
+  }
+
   // ---- Avvio ----
+  ascoltaCarte();
   const stato = document.getElementById('stato');
   if (!TOPIC) {
     stato.textContent = "Aggiungi ?c=NOME_CANALE all'indirizzo";
