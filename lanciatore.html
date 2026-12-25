@@ -111,8 +111,8 @@
       const r = await fetch(BASE, { method: 'POST', body: testo });
       if (!r.ok) throw new Error('http ' + r.status);
       return true;
-    } catch (_) {
-      mostra('Errore di invio, riprova', false);
+    } catch (e) {
+      mostra('Errore di invio: ' + e.message, false);
       return false;
     }
   }
