@@ -12,12 +12,14 @@
     font-family: system-ui, -apple-system, "Segoe UI", sans-serif;
   }
   h1 { font-size: 22px; margin: 0 0 16px; }
+  h2 { font-size: 17px; margin: 28px 0 8px; opacity: .85; }
   form { display: flex; gap: 10px; }
   input {
     flex: 1; min-width: 0; font-size: 36px; text-align: center;
     padding: 12px; border-radius: 12px; border: 2px solid #2b3b4a;
     background: #1d2b38; color: #fff;
   }
+  #nomeG { font-size: 20px; text-align: left; }
   button {
     font-size: 18px; padding: 14px 18px; border: 0; border-radius: 12px;
     background: #ffd166; color: #101820; font-weight: 700; cursor: pointer;
@@ -36,6 +38,7 @@
 </head>
 <body>
 <h1>Tombola</h1>
+
 <form id="f">
   <input id="num" type="number" inputmode="numeric" min="1" max="90" placeholder="1–90" required autofocus>
   <button id="invia" type="submit">Invia</button>
@@ -47,6 +50,13 @@
   <button id="annulla" class="sec" type="button">Annulla ultimo</button>
   <button id="nuova" class="sec" type="button">Nuova partita</button>
 </div>
+
+<h2>Nuova cartella giocatore</h2>
+<form id="fc">
+  <input id="nomeG" type="text" placeholder="Nome giocatore" maxlength="20" required>
+  <button type="submit">Crea</button>
+</form>
+
 <div id="msg"></div>
 <div id="conteggio">Usciti: 0</div>
 <div id="ultimi"></div>
@@ -58,15 +68,26 @@
   const BASE = TOPIC ? 'https://ntfy.sh/' + encodeURIComponent(TOPIC) : '';
   let numeri = [];
   const visti = new Set();
+  let cartelle = [];
   const idVisti = new Set();
 
+  function aggiungiCarta(raw) {
+    const parti = raw.split('|');
+    if (parti.length < 3) return;
+    const celle = parti[2].split(',').map(Number);
+    if (celle.length !== 27) return;
+    cartelle.push({ nome: parti[1], celle: celle });
+  }
+
   function applica(testo) {
-    const t = (testo || '').trim().toLowerCase();
+    const raw = (testo || '').trim();
+    if (raw.startsWith('carta|')) { aggiungiCarta(raw); return; }
+    const t = raw.toLowerCase();
     if (t === 'annulla') {
       const x = numeri.pop();
       if (x !== undefined) visti.delete(x);
     } else if (t === 'nuova') {
-      numeri = []; visti.clear();
+      numeri = []; visti.clear(); cartelle = [];
     } else if (/^\d+$/.test(t)) {
       const n = Number(t);
       if (n >= 1 && n <= 90 && !visti.has(n)) { numeri.push(n); visti.add(n); }
@@ -104,7 +125,7 @@
   }
 
   async function invia(testo) {
-    if (!BASE) return mostra("Manca il canale nell'indirizzo", false);
+    if (!BASE) { mostra("Manca il canale nell'indirizzo", false); return false; }
     try {
       const r = await fetch(BASE, { method: 'POST', body: testo });
       if (!r.ok) throw new Error('http ' + r.status);
@@ -130,15 +151,6 @@
     inp.focus();
   });
 
-  document.getElementById('annulla').addEventListener('click', async () => {
-    if (await invia('annulla')) mostra('Annullato ultimo numero', true);
-  });
-
-  document.getElementById('nuova').addEventListener('click', async () => {
-    if (!confirm('Azzerare il tabellone per una nuova partita?')) return;
-    if (await invia('nuova')) mostra('Nuova partita avviata', true);
-  });
-
   document.getElementById('estrai').addEventListener('click', async () => {
     const liberi = [];
     for (let i = 1; i <= 90; i++) if (!visti.has(i)) liberi.push(i);
@@ -149,6 +161,59 @@
     const ok = await invia(String(n));
     btn.disabled = false;
     if (ok) mostra('Estratto: ' + n, true);
+  });
+
+  document.getElementById('annulla').addEventListener('click', async () => {
+    if (await invia('annulla')) mostra('Annullato ultimo numero', true);
+  });
+
+  document.getElementById('nuova').addEventListener('click', async () => {
+    if (!confirm('Azzerare tabellone e cartelle per una nuova partita?')) return;
+    if (await invia('nuova')) mostra('Nuova partita avviata', true);
+  });
+
+  // ---- Cartelle: 3 righe x 9 colonne, 5 numeri per riga ----
+  function creaCarta() {
+    let m;
+    do {
+      m = [0, 1, 2].map(() => {
+        const a = [0, 1, 2, 3, 4, 5, 6, 7, 8];
+        for (let i = a.length - 1; i > 0; i--) {
+          const j = Math.floor(Math.random() * (i + 1));
+          [a[i], a[j]] = [a[j], a[i]];
+        }
+        return a.slice(0, 5);
+      });
+    } while (![...Array(9).keys()].every(c => m.some(r => r.includes(c))));
+
+    const celle = new Array(27).fill(0);
+    for (let c = 0; c < 9; c++) {
+      const righe = [0, 1, 2].filter(r => m[r].includes(c));
+      const lo = c === 0 ? 1 : c * 10;
+      const hi = c === 8 ? 90 : c * 10 + 9;
+      const pool = [];
+      for (let v = lo; v <= hi; v++) pool.push(v);
+      const scelti = [];
+      for (let k = 0; k < righe.length; k++) {
+        scelti.push(pool.splice(Math.floor(Math.random() * pool.length), 1)[0]);
+      }
+      scelti.sort((a, b) => a - b);
+      righe.forEach((r, i) => { celle[r * 9 + c] = scelti[i]; });
+    }
+    return celle;
+  }
+
+  document.getElementById('fc').addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const nomeInp = document.getElementById('nomeG');
+    const nome = nomeInp.value.replace(/[|,]/g, ' ').trim().slice(0, 20);
+    if (!nome) return mostra('Inserisci il nome del giocatore', false);
+    const celle = creaCarta();
+    const ok = await invia('carta|' + nome + '|' + celle.join(','));
+    if (ok) {
+      mostra('Cartella creata per ' + nome, true);
+      nomeInp.value = '';
+    }
   });
 
   // ---- Avvio ----
