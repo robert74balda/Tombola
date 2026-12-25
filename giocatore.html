@@ -78,7 +78,6 @@
 <div id="conferma">
   <p>È iniziata una nuova partita. Vuoi partecipare?</p>
   <button id="btnSi" type="button">Sì, partecipo</button>
-  <button id="btnNo" class="sec" type="button">No, questa volta no</button>
 </div>
 
 <div id="avviso"></div>
@@ -341,7 +340,7 @@
   }
 
   // ---- Cartella: 3 righe x 9 colonne, 5 numeri per riga ----
-  function creaCarta() {
+  function creaCarta(usati) {
     let m;
     do {
       m = [0, 1, 2].map(() => {
@@ -360,10 +359,12 @@
       const lo = c === 0 ? 1 : c * 10;
       const hi = c === 8 ? 90 : c * 10 + 9;
       const pool = [];
-      for (let v = lo; v <= hi; v++) pool.push(v);
+      for (let v = lo; v <= hi; v++) if (!usati.has(v)) pool.push(v);
       const scelti = [];
       for (let k = 0; k < righe.length; k++) {
-        scelti.push(pool.splice(Math.floor(Math.random() * pool.length), 1)[0]);
+        const sc = pool.splice(Math.floor(Math.random() * pool.length), 1)[0];
+        usati.add(sc);
+        scelti.push(sc);
       }
       scelti.sort((a, b) => a - b);
       righe.forEach((r, i) => { celle[r * 9 + c] = scelti[i]; });
@@ -385,9 +386,10 @@
         await Promise.all(dati.carte.map(c => fetch(CARTE + '/' + c.id + '.json', { method: 'DELETE' })));
       }
       const nuove = [];
+      const usati = new Set(); // numeri già usati nelle cartelle di questo giocatore
       for (let i = 0; i < quante; i++) {
         const id = 'c' + Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
-        const celle = creaCarta();
+        const celle = creaCarta(usati);
         const label = nome + (quante > 1 ? ' – cartella ' + (i + 1) : '');
         const r = await fetch(CARTE + '/' + id + '.json', {
           method: 'PUT',
@@ -437,10 +439,6 @@
     }
     renderCarte();
     renderForm();
-  });
-
-  document.getElementById('btnNo').addEventListener('click', () => {
-    msg.textContent = 'Non partecipi a questa partita. Puoi cambiare idea finché non esce il primo numero.';
   });
 
   // ---- Avvio ----
