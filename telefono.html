@@ -41,6 +41,9 @@
   <button id="invia" type="submit">Invia</button>
 </form>
 <div class="riga">
+  <button id="estrai" type="button">Estrai a caso</button>
+</div>
+<div class="riga">
   <button id="annulla" class="sec" type="button">Annulla ultimo</button>
   <button id="nuova" class="sec" type="button">Nuova partita</button>
 </div>
@@ -134,6 +137,18 @@
   document.getElementById('nuova').addEventListener('click', async () => {
     if (!confirm('Azzerare il tabellone per una nuova partita?')) return;
     if (await invia('nuova')) mostra('Nuova partita avviata', true);
+  });
+
+  document.getElementById('estrai').addEventListener('click', async () => {
+    const liberi = [];
+    for (let i = 1; i <= 90; i++) if (!visti.has(i)) liberi.push(i);
+    if (liberi.length === 0) return mostra('Tutti i numeri sono già usciti', false);
+    const n = liberi[Math.floor(Math.random() * liberi.length)];
+    const btn = document.getElementById('estrai');
+    btn.disabled = true;
+    const ok = await invia(String(n));
+    btn.disabled = false;
+    if (ok) mostra('Estratto: ' + n, true);
   });
 
   // ---- Avvio ----
