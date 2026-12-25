@@ -20,6 +20,7 @@
   #ultimo .lab { font-size: 3vh; letter-spacing: .3em; opacity: .7; }
   #num { font-size: 26vh; font-weight: 800; line-height: 1; color: #ffd166; }
   #ultimi { font-size: 3vh; margin-top: 3vh; opacity: .85; }
+  #smorfia { font-size: 4vh; font-weight: 700; color: #2ec4b6; margin-top: 2vh; min-height: 1.2em; }
 
   /* Tabellone 1-90 */
   #griglia {
@@ -66,6 +67,7 @@
     <div class="lab">ULTIMO NUMERO</div>
     <div id="num">–</div>
     <div id="ultimi"></div>
+    <div id="smorfia"></div>
   </div>
   <div id="griglia"></div>
   <div id="cartelle"></div>
@@ -79,6 +81,17 @@
   const visti = new Set();   // per controllare i doppioni
   let cartelle = [];         // {nome, celle: 27 valori, 0 = vuota}
   const idVisti = new Set(); // messaggi già elaborati
+  // Smorfia napoletana, numeri 1-90 (indice = numero)
+  const SMORFIA = ["", "L'Italia", "La bambina", "Il gatto", "Il maiale", "La mano", "Parte intima femminile", "Il vaso di creta", "La Madonna", "I figli",
+    "I fagioli", "I topi", "Il soldato", "Sant'Antonio", "L'ubriaco", "Il ragazzo", "Il sedere", "La disgrazia", "Il sangue", "La risata",
+    "La festa", "La donna nuda", "Il pazzo", "Lo sciocco", "Le guardie", "Natale", "Anna", "Il vaso da notte", "Il seno", "Parte intima maschile",
+    "Parte intima", "Il padrone di casa", "Il capitone", "Gli anni di Cristo", "La testa", "L'uccellino", "Le castagnette", "Il frate", "Le botte", "La corda al collo",
+    "La noia", "Il coltello", "Il caffè", "La donna sul balcone", "Il carcere", "Il buon vino", "I soldi", "Il morto", "Il morto che parla", "La carne",
+    "Il pane", "Il giardino", "La mamma", "Il vecchio", "Il cappello", "La musica", "La caduta", "Il gobbo", "Il pacco", "I peli",
+    "Il lamento", "Il cacciatore", "L'uomo ammazzato", "La sposa", "La marsina", "Il pianto", "Le due zitelle", "Il totano nella chitarra", "La zuppa cotta", "Sottosopra",
+    "Il palazzo", "Persona senza princìpi", "La meraviglia", "L'ospedale", "La grotta", "Pulcinella", "La fontana", "I diavoli", "La bella ragazza", "Il ladro",
+    "La bocca", "I fiori", "La tavola imbandita", "Il maltempo", "La chiesa", "Le anime del purgatorio", "Il negozio", "I pidocchi", "I caciocavalli", "La vecchia",
+    "La paura"];
 
   function aggiungiCarta(raw) {
     const parti = raw.split('|');           // ['carta', nome, celle]
@@ -162,6 +175,7 @@
     const ult = numeri[numeri.length - 1];
     document.getElementById('num').textContent = ult !== undefined ? ult : '–';
     document.getElementById('ultimi').textContent = numeri.slice(-5).reverse().join('  ·  ');
+    document.getElementById('smorfia').textContent = ult !== undefined ? SMORFIA[ult] : '';
     const conCarte = cartelle.length > 0;
     griglia.style.display = conCarte ? 'none' : 'grid';
     cartelleBox.style.display = conCarte ? 'grid' : 'none';

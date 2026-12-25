@@ -31,6 +31,7 @@
     background: #1d2b38; color: #ffd166; min-height: 1.3em;
   }
   #banner.blink { animation: lampo 0.6s infinite; }
+  #banner .sm { font-size: 26px; font-weight: 600; margin-top: 6px; }
 
   #nomeCarta {
     font-size: 22px; font-weight: 700; color: #ffd166; text-align: center;
@@ -81,6 +82,17 @@
   const AVVIO = Date.now() / 1000;  // i messaggi più vecchi non fanno lampeggiare
   const visti = new Set();
   const idVisti = new Set();
+  // Smorfia napoletana, numeri 1-90 (indice = numero)
+  const SMORFIA = ["", "L'Italia", "La bambina", "Il gatto", "Il maiale", "La mano", "Parte intima femminile", "Il vaso di creta", "La Madonna", "I figli",
+    "I fagioli", "I topi", "Il soldato", "Sant'Antonio", "L'ubriaco", "Il ragazzo", "Il sedere", "La disgrazia", "Il sangue", "La risata",
+    "La festa", "La donna nuda", "Il pazzo", "Lo sciocco", "Le guardie", "Natale", "Anna", "Il vaso da notte", "Il seno", "Parte intima maschile",
+    "Parte intima", "Il padrone di casa", "Il capitone", "Gli anni di Cristo", "La testa", "L'uccellino", "Le castagnette", "Il frate", "Le botte", "La corda al collo",
+    "La noia", "Il coltello", "Il caffè", "La donna sul balcone", "Il carcere", "Il buon vino", "I soldi", "Il morto", "Il morto che parla", "La carne",
+    "Il pane", "Il giardino", "La mamma", "Il vecchio", "Il cappello", "La musica", "La caduta", "Il gobbo", "Il pacco", "I peli",
+    "Il lamento", "Il cacciatore", "L'uomo ammazzato", "La sposa", "La marsina", "Il pianto", "Le due zitelle", "Il totano nella chitarra", "La zuppa cotta", "Sottosopra",
+    "Il palazzo", "Persona senza princìpi", "La meraviglia", "L'ospedale", "La grotta", "Pulcinella", "La fontana", "I diavoli", "La bella ragazza", "Il ladro",
+    "La bocca", "I fiori", "La tavola imbandita", "Il maltempo", "La chiesa", "Le anime del purgatorio", "Il negozio", "I pidocchi", "I caciocavalli", "La vecchia",
+    "La paura"];
   let carta = null; // {nome, celle}
 
   function applica(testo, recente) {
@@ -138,7 +150,7 @@
 
   function onNuovoNumero(n) {
     const b = document.getElementById('banner');
-    b.textContent = 'Esce il ' + n;
+    b.innerHTML = '<div>Esce il ' + n + '</div><div class="sm">' + SMORFIA[n] + '</div>';
     b.classList.remove('blink');
     void b.offsetWidth;            // riavvia l'animazione
     b.classList.add('blink');

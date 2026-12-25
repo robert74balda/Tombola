@@ -50,6 +50,7 @@
 <div id="msg"></div>
 <div id="conteggio">Usciti: 0</div>
 <div id="ultimi"></div>
+<div id="smorfia" style="font-size:20px;margin-top:8px;color:#2ec4b6;min-height:1.2em;"></div>
 <div id="stato"></div>
 
 <script>
@@ -59,6 +60,17 @@
   let numeri = [];
   const visti = new Set();
   const idVisti = new Set();
+  // Smorfia napoletana, numeri 1-90 (indice = numero)
+  const SMORFIA = ["", "L'Italia", "La bambina", "Il gatto", "Il maiale", "La mano", "Parte intima femminile", "Il vaso di creta", "La Madonna", "I figli",
+    "I fagioli", "I topi", "Il soldato", "Sant'Antonio", "L'ubriaco", "Il ragazzo", "Il sedere", "La disgrazia", "Il sangue", "La risata",
+    "La festa", "La donna nuda", "Il pazzo", "Lo sciocco", "Le guardie", "Natale", "Anna", "Il vaso da notte", "Il seno", "Parte intima maschile",
+    "Parte intima", "Il padrone di casa", "Il capitone", "Gli anni di Cristo", "La testa", "L'uccellino", "Le castagnette", "Il frate", "Le botte", "La corda al collo",
+    "La noia", "Il coltello", "Il caffè", "La donna sul balcone", "Il carcere", "Il buon vino", "I soldi", "Il morto", "Il morto che parla", "La carne",
+    "Il pane", "Il giardino", "La mamma", "Il vecchio", "Il cappello", "La musica", "La caduta", "Il gobbo", "Il pacco", "I peli",
+    "Il lamento", "Il cacciatore", "L'uomo ammazzato", "La sposa", "La marsina", "Il pianto", "Le due zitelle", "Il totano nella chitarra", "La zuppa cotta", "Sottosopra",
+    "Il palazzo", "Persona senza princìpi", "La meraviglia", "L'ospedale", "La grotta", "Pulcinella", "La fontana", "I diavoli", "La bella ragazza", "Il ladro",
+    "La bocca", "I fiori", "La tavola imbandita", "Il maltempo", "La chiesa", "Le anime del purgatorio", "Il negozio", "I pidocchi", "I caciocavalli", "La vecchia",
+    "La paura"];
 
   function applica(testo) {
     const raw = (testo || '').trim();
@@ -103,6 +115,8 @@
   function aggiorna() {
     document.getElementById('conteggio').textContent = 'Usciti: ' + numeri.length;
     document.getElementById('ultimi').textContent = numeri.slice(-5).reverse().join('  ·  ');
+    const ultN = numeri[numeri.length - 1];
+    document.getElementById('smorfia').textContent = ultN !== undefined ? SMORFIA[ultN] : '';
   }
 
   async function invia(testo) {
@@ -151,7 +165,7 @@
     btn.disabled = true;
     const ok = await invia(String(n));
     btn.disabled = false;
-    if (ok) mostra('Estratto: ' + n, true);
+    if (ok) mostra('Estratto: ' + n + ' – ' + SMORFIA[n], true);
   });
 
   document.getElementById('annulla').addEventListener('click', async () => {
