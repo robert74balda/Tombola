@@ -32,6 +32,12 @@
   #conteggio { font-size: 16px; opacity: .8; }
   #ultimi { font-size: 18px; margin-top: 8px; }
   #stato { font-size: 13px; opacity: .6; margin-top: 24px; }
+  #lancio { position: fixed; inset: 0; display: none; flex-direction: column; align-items: center; justify-content: center; background: rgba(16,24,32,.94); z-index: 10; padding: 20px; text-align: center; }
+  #lancioNum { font-size: 44vw; font-weight: 900; line-height: 1; color: #ffd166; }
+  #lancioNum.anima { animation: entra .6s ease-out, lampeggia .5s 4; }
+  #lancioSm { font-size: 6vw; color: #2ec4b6; margin-top: 2vh; }
+  @keyframes entra { from { transform: scale(.2); opacity: 0; } to { transform: scale(1); opacity: 1; } }
+  @keyframes lampeggia { 0%, 100% { color: #ffd166; } 50% { color: #ff6b6b; } }
 </style>
 </head>
 <body>
@@ -53,6 +59,8 @@
 <div id="ultimi"></div>
 <div id="smorfia" style="font-size:20px;margin-top:8px;color:#2ec4b6;min-height:1.2em;"></div>
 <div id="stato"></div>
+
+<div id="lancio" onclick="this.style.display='none'"><div id="lancioNum"></div><div id="lancioSm"></div></div>
 
 <script>
   // ---- Stato condiviso ----
@@ -82,7 +90,7 @@
     "'A gatta",
     "'O puorco",
     "'A mano",
-    "Parte intima femminile",
+    "'Chella ca guarda 'nterra",
     "'O vaso 'e creta",
     "'A Madonna",
     "'A figliolanza",
@@ -105,7 +113,7 @@
     "'A nennella",
     "'O vaso 'e notte",
     "'O seno",
-    "Parte intima maschile",
+    "'O padre d' 'e criature",
     "Parte intima",
     "'O padrone 'e casa",
     "'O capitone",
@@ -176,7 +184,7 @@
   }
 
 
-  function applica(testo) {
+  function applica(testo, recente) {
     const raw = (testo || '').trim();
     if (raw.startsWith('carta|')) return;
     const t = raw.toLowerCase();
@@ -187,7 +195,7 @@
       numeri = []; visti.clear();
     } else if (/^\d+$/.test(t)) {
       const n = Number(t);
-      if (n >= 1 && n <= 90 && !visti.has(n)) { numeri.push(n); visti.add(n); }
+      if (n >= 1 && n <= 90 && !visti.has(n)) { numeri.push(n); visti.add(n); if (recente) mostraLancio(n); }
     } else {
       return;
     }
@@ -385,6 +393,20 @@
     };
     es.addEventListener('put', e => gestisci(JSON.parse(e.data)));
     es.addEventListener('patch', e => gestisci(JSON.parse(e.data)));
+  }
+
+  let timerLancio = null;
+  function mostraLancio(n) {
+    const box = document.getElementById('lancio');
+    const num = document.getElementById('lancioNum');
+    num.textContent = n;
+    document.getElementById('lancioSm').textContent = nomeSmorfia(n);
+    box.style.display = 'flex';
+    num.classList.remove('anima');
+    void num.offsetWidth;
+    num.classList.add('anima');
+    clearTimeout(timerLancio);
+    timerLancio = setTimeout(() => { box.style.display = 'none'; }, 4000);
   }
 
   // ---- Avvio ----
