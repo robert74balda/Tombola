@@ -167,6 +167,36 @@
     inp.focus();
   });
 
+  // Suono sintetizzato del panariello che gira (rumore filtrato con volume ondulato)
+  function suonoEstrazione(durata) {
+    const AC = window.AudioContext || window.webkitAudioContext;
+    if (!AC) return;
+    const ctx = new AC();
+    const len = Math.floor(ctx.sampleRate * durata);
+    const buf = ctx.createBuffer(1, len, ctx.sampleRate);
+    const dati = buf.getChannelData(0);
+    for (let i = 0; i < len; i++) dati[i] = Math.random() * 2 - 1;
+    const src = ctx.createBufferSource();
+    src.buffer = buf;
+    const filtro = ctx.createBiquadFilter();
+    filtro.type = 'bandpass'; filtro.frequency.value = 450; filtro.Q.value = 0.9;
+    const volume = ctx.createGain();
+    const t0 = ctx.currentTime;
+    volume.gain.setValueAtTime(0.0001, t0);
+    volume.gain.exponentialRampToValueAtTime(0.7, t0 + 0.25);
+    volume.gain.setValueAtTime(0.7, t0 + durata - 0.5);
+    volume.gain.exponentialRampToValueAtTime(0.0001, t0 + durata);
+    const lfo = ctx.createOscillator();
+    lfo.frequency.value = 7;
+    const lfoVolume = ctx.createGain();
+    lfoVolume.gain.value = 0.3;
+    lfo.connect(lfoVolume);
+    lfoVolume.connect(volume.gain);
+    src.connect(filtro); filtro.connect(volume); volume.connect(ctx.destination);
+    src.start(t0); lfo.start(t0); lfo.stop(t0 + durata);
+    setTimeout(() => ctx.close(), (durata + 0.5) * 1000);
+  }
+
   document.getElementById('estrai').addEventListener('click', async () => {
     const liberi = [];
     for (let i = 1; i <= 90; i++) if (!visti.has(i)) liberi.push(i);
@@ -174,6 +204,8 @@
     const n = liberi[Math.floor(Math.random() * liberi.length)];
     const btn = document.getElementById('estrai');
     btn.disabled = true;
+    suonoEstrazione(2.5);
+    await new Promise(r => setTimeout(r, 2500));
     const ok = await invia(String(n));
     btn.disabled = false;
     if (ok) mostra('Estratto: ' + n + ' – ' + SMORFIA[n], true);
