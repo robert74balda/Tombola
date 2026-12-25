@@ -7,22 +7,25 @@
 <style>
   * { box-sizing: border-box; }
   body {
-    margin: 0; height: 100vh; padding: 2vh 3vw;
+    margin: 0; height: 100vh; padding: 2vh 3vw; overflow: hidden;
     background: #101820; color: #f5f5f5;
     font-family: system-ui, -apple-system, "Segoe UI", sans-serif;
     display: flex; flex-direction: column;
   }
-  header { display: flex; justify-content: space-between; align-items: center; font-size: 2.2vh; opacity: .85; }
+  header { display: flex; justify-content: space-between; align-items: center; font-size: 2.2vh; opacity: .9; }
   .dot { display: inline-block; width: 1.6vh; height: 1.6vh; border-radius: 50%; background: #e63946; margin-right: 1vh; vertical-align: middle; }
   .dot.on { background: #2ec4b6; }
-  main { flex: 1; min-height: 0; display: flex; gap: 3vw; align-items: stretch; margin-top: 2vh; }
-  #ultimo { width: 24vw; display: flex; flex-direction: column; justify-content: center; text-align: center; }
-  #ultimo .lab { font-size: 3vh; letter-spacing: .3em; opacity: .7; }
-  #num { font-size: 26vh; font-weight: 800; line-height: 1; color: #ffd166; }
-  #ultimi { font-size: 3vh; margin-top: 3vh; opacity: .85; }
-  #smorfia { font-size: 4vh; font-weight: 700; color: #2ec4b6; margin-top: 2vh; min-height: 1.2em; }
-
-  /* Tabellone 1-90 */
+  #btnSuoni { font-size: 2vh; padding: .8vh 1.6vh; border: 0; border-radius: 1vh; background: #2b3b4a; color: #f5f5f5; cursor: pointer; margin-right: 2vw; }
+  main { flex: 1; min-height: 0; display: flex; gap: 3vw; margin-top: 2vh; }
+  #pannello { width: 30vw; display: flex; flex-direction: column; text-align: center; }
+  #pannello .lab { font-size: 2.6vh; letter-spacing: .3em; opacity: .7; margin-top: 1vh; }
+  #num { font-size: 22vh; font-weight: 800; line-height: 1; color: #ffd166; }
+  #smorfia { font-size: 3.2vh; font-weight: 700; color: #2ec4b6; min-height: 1.2em; margin-top: 1vh; }
+  #ultimi { font-size: 2.6vh; opacity: .85; margin-top: 1vh; }
+  #conteggio { font-size: 3vh; margin-top: 2vh; }
+  #premi { margin-top: 2vh; font-size: 2.4vh; line-height: 1.6; text-align: left; padding: 0 1vw; }
+  #premi .titolo { letter-spacing: .3em; opacity: .7; font-size: 2.2vh; margin-bottom: .5vh; }
+  #premi .vinto { color: #ffd166; font-weight: 700; }
   #griglia {
     flex: 1; min-width: 0; display: grid;
     grid-template-columns: repeat(10, 1fr);
@@ -36,52 +39,49 @@
   }
   .c.u { background: #ffd166; color: #101820; }
 
-  /* Cartelle dei giocatori */
-  #cartelle {
-    flex: 1; min-width: 0; display: none; align-content: start;
-    grid-template-columns: repeat(auto-fill, minmax(17vw, 1fr));
-    gap: 1.2vh 1vw; overflow: hidden;
-  }
-  .card { background: #1d2b38; border-radius: 1vh; padding: 1vh; }
-  .nome {
-    font-size: 2.4vh; font-weight: 700; color: #ffd166; text-align: center;
-    margin-bottom: .6vh; overflow: hidden; white-space: nowrap; text-overflow: ellipsis;
-  }
-  .gc { display: grid; grid-template-columns: repeat(9, 1fr); gap: .3vh; }
-  .cella {
-    height: 4.4vh; display: flex; align-items: center; justify-content: center;
-    font-size: 2vh; font-weight: 700; border-radius: .5vh;
-    background: #101820; color: #f5f5f5;
-  }
-  .cella.v { background: transparent; }
-  .cella.u { background: #2ec4b6; color: #101820; }
+  #lancio { position: fixed; inset: 0; display: none; flex-direction: column; align-items: center; justify-content: center; background: rgba(16,24,32,.94); z-index: 10; padding: 2vw; text-align: center; }
+  #lancioNum { font-size: 40vh; font-weight: 900; line-height: 1; color: #ffd166; }
+  #lancioNum.anima { animation: entra .6s ease-out, lampeggia .5s 4; }
+  #lancioSm { font-size: 6vh; color: #2ec4b6; margin-top: 2vh; }
+  @keyframes entra { from { transform: scale(.2); opacity: 0; } to { transform: scale(1); opacity: 1; } }
+  @keyframes lampeggia { 0%, 100% { color: #ffd166; } 50% { color: #ff6b6b; } }
 </style>
 </head>
 <body>
 <header>
   <span>Tombola</span>
-  <span><span class="dot" id="dot"></span><span id="stato">connessione…</span></span>
+  <span>
+    <button id="btnSuoni" type="button" onclick="attivaSuoni()">Attiva suoni</button>
+    <span class="dot" id="dot"></span><span id="stato">connessione…</span>
+  </span>
 </header>
 <main>
-  <div id="ultimo">
+  <div id="pannello">
     <div class="lab">ULTIMO NUMERO</div>
     <div id="num">–</div>
-    <div id="ultimi"></div>
     <div id="smorfia"></div>
+    <div id="ultimi"></div>
+    <div id="conteggio">Usciti: 0 / 90</div>
+    <div id="premi"></div>
   </div>
   <div id="griglia"></div>
-  <div id="cartelle"></div>
 </main>
 
+<div id="lancio" onclick="this.style.display='none'"><div id="lancioNum"></div><div id="lancioSm"></div></div>
+
 <script>
-  // ---- Stato condiviso ----
+  // ---- Stato condiviso (Firebase Realtime Database) ----
   const TOPIC = new URLSearchParams(location.search).get('c');
   const DB = 'https://tombola-217c3-default-rtdb.europe-west1.firebasedatabase.app';
   const BASE = TOPIC ? DB + '/partite/' + TOPIC.replace(/[^a-zA-Z0-9_-]/g, '') + '/eventi' : '';
-  let numeri = [];           // numeri usciti, in ordine
-  const visti = new Set();   // per controllare i doppioni
-  let cartelle = [];         // {nome, celle: 27 valori, 0 = vuota}
-  const idVisti = new Set(); // messaggi già elaborati
+  const CARTE = BASE ? BASE.replace(/\/eventi$/, '/cartelle') : '';
+  const AVVIO_MS = Date.now();
+  let numeri = [];
+  const visti = new Set();
+  const idVisti = new Set();
+  let sonoLive = false;   // true solo dopo il caricamento, per non suonare i premi già assegnati
+  let ultimoEsito = null;
+
   // Smorfia napoletana, numeri 1-90 (indice = numero)
   const SMORFIA = ["", "L'Italia", "La bambina", "Il gatto", "Il maiale", "La mano", "Parte intima femminile", "Il vaso di creta", "La Madonna", "I figli",
     "I fagioli", "I topi", "Il soldato", "Sant'Antonio", "L'ubriaco", "Il ragazzo", "Il sedere", "La disgrazia", "Il sangue", "La risata",
@@ -195,39 +195,52 @@
   }
 
 
-  function aggiungiCarta(raw) {
-    const parti = raw.split('|');           // ['carta', nome, celle]
-    if (parti.length < 3) return;
-    const celle = parti[2].split(',').map(Number);
-    if (celle.length !== 27) return;
-    cartelle.push({ nome: parti[1], celle: celle });
+  // ---- Tabellone ----
+  const griglia = document.getElementById('griglia');
+  for (let i = 1; i <= 90; i++) {
+    const d = document.createElement('div');
+    d.className = 'c'; d.id = 'c' + i; d.textContent = i;
+    griglia.appendChild(d);
   }
 
-  function applica(testo) {
-    const raw = (testo || '').trim();
-    if (raw.startsWith('carta|')) { aggiungiCarta(raw); aggiorna(); return; }
-    const t = raw.toLowerCase();
+  function aggiorna() {
+    document.querySelectorAll('.c.u').forEach(e => e.classList.remove('u'));
+    numeri.forEach(n => document.getElementById('c' + n).classList.add('u'));
+    const ult = numeri[numeri.length - 1];
+    document.getElementById('num').textContent = ult !== undefined ? ult : '–';
+    document.getElementById('smorfia').textContent = ult !== undefined ? nomeSmorfia(ult) : '';
+    document.getElementById('ultimi').textContent = numeri.slice(-5).reverse().join('  ·  ');
+    document.getElementById('conteggio').textContent = 'Usciti: ' + numeri.length + ' / 90';
+    renderPremi();
+  }
+
+  function reset() { numeri = []; visti.clear(); idVisti.clear(); aggiorna(); }
+
+  function applica(testo, recente) {
+    const t = (testo || '').trim().toLowerCase();
     if (t === 'annulla') {
       const x = numeri.pop();
       if (x !== undefined) visti.delete(x);
     } else if (t === 'nuova') {
-      numeri = []; visti.clear(); cartelle = [];
+      numeri = []; visti.clear();
     } else if (/^\d+$/.test(t)) {
       const n = Number(t);
-      if (n >= 1 && n <= 90 && !visti.has(n)) { numeri.push(n); visti.add(n); }
+      if (n >= 1 && n <= 90 && !visti.has(n)) {
+        numeri.push(n); visti.add(n);
+        if (recente) { sonoLive = true; mostraLancio(n); }
+      }
     } else {
       return;
     }
     aggiorna();
   }
 
-  const AVVIO_MS = Date.now();
-  function reset() { numeri = []; visti.clear(); idVisti.clear(); aggiorna(); }
   function eventoNuovo(k, v) {
     if (!v || idVisti.has(k)) return;
     idVisti.add(k);
     applica(v.m, (v.t || 0) >= AVVIO_MS - 3000);
   }
+
   function gestisciEvento(ev) {
     if (ev.path === '/') {
       if (ev.data === null) return reset();
@@ -236,6 +249,7 @@
       eventoNuovo(ev.path.slice(1), ev.data);
     }
   }
+
   function ascolta(onStato) {
     if (!BASE) return;
     const es = new EventSource(BASE + '.json');
@@ -245,57 +259,137 @@
     es.addEventListener('patch', e => gestisciEvento(JSON.parse(e.data)));
   }
 
-  // ---- Interfaccia tabellone ----
-  const griglia = document.getElementById('griglia');
-  const cartelleBox = document.getElementById('cartelle');
-  for (let i = 1; i <= 90; i++) {
-    const d = document.createElement('div');
-    d.className = 'c'; d.id = 'c' + i; d.textContent = i;
-    griglia.appendChild(d);
+  // ---- Animazione del numero estratto ----
+  let timerLancio = null;
+  function mostraLancio(n) {
+    const box = document.getElementById('lancio');
+    const num = document.getElementById('lancioNum');
+    num.style.fontSize = '';
+    num.textContent = n;
+    document.getElementById('lancioSm').textContent = nomeSmorfia(n);
+    box.style.display = 'flex';
+    num.classList.remove('anima');
+    void num.offsetWidth;
+    num.classList.add('anima');
+    clearTimeout(timerLancio);
+    timerLancio = setTimeout(() => { box.style.display = 'none'; }, 4000);
   }
 
-  function renderCartelle() {
-    cartelleBox.innerHTML = '';
-    cartelle.forEach(c => {
-      const card = document.createElement('div');
-      card.className = 'card';
-      const nome = document.createElement('div');
-      nome.className = 'nome';
-      nome.textContent = c.nome;
-      card.appendChild(nome);
-      const gc = document.createElement('div');
-      gc.className = 'gc';
-      c.celle.forEach(v => {
-        const d = document.createElement('div');
-        d.className = 'cella';
-        if (v > 0) {
-          d.textContent = v;
-          if (visti.has(v)) d.classList.add('u');
-        } else {
-          d.classList.add('v');
-        }
-        gc.appendChild(d);
-      });
-      card.appendChild(gc);
-      cartelleBox.appendChild(card);
+  function annunciaPremio(nome, vincitori) {
+    suonoVittoria(nome === 'Tombola');
+    const box = document.getElementById('lancio');
+    const num = document.getElementById('lancioNum');
+    num.style.fontSize = '16vw';
+    num.textContent = nome.toUpperCase();
+    document.getElementById('lancioSm').textContent = vincitori.join(' · ');
+    box.style.display = 'flex';
+    num.classList.remove('anima');
+    void num.offsetWidth;
+    num.classList.add('anima');
+    clearTimeout(timerLancio);
+    timerLancio = setTimeout(() => { box.style.display = 'none'; }, 6000);
+  }
+
+  // ---- Suoni (il browser li consente solo dopo un tocco) ----
+  let audioCtx = null;
+  function attivaSuoni() {
+    const AC = window.AudioContext || window.webkitAudioContext;
+    if (!AC) return;
+    if (!audioCtx) audioCtx = new AC();
+    audioCtx.resume();
+    document.getElementById('btnSuoni').style.display = 'none';
+  }
+  function suonoVittoria(tombola) {
+    if (!audioCtx) return;
+    const note = tombola ? [523, 659, 784, 1047, 784, 1047, 1319, 1568] : [523, 659, 784, 1047];
+    note.forEach((f, i) => {
+      const o = audioCtx.createOscillator();
+      const g = audioCtx.createGain();
+      o.type = 'triangle';
+      o.frequency.value = f;
+      const t = audioCtx.currentTime + i * 0.18;
+      g.gain.setValueAtTime(0.0001, t);
+      g.gain.exponentialRampToValueAtTime(0.4, t + 0.02);
+      g.gain.exponentialRampToValueAtTime(0.0001, t + 0.5);
+      o.connect(g); g.connect(audioCtx.destination);
+      o.start(t); o.stop(t + 0.55);
     });
   }
 
-  function aggiorna() {
-    document.querySelectorAll('.c.u').forEach(e => e.classList.remove('u'));
-    numeri.forEach(n => document.getElementById('c' + n).classList.add('u'));
-    const ult = numeri[numeri.length - 1];
-    document.getElementById('num').textContent = ult !== undefined ? ult : '–';
-    document.getElementById('ultimi').textContent = numeri.slice(-5).reverse().join('  ·  ');
-    document.getElementById('smorfia').textContent = ult !== undefined ? nomeSmorfia(ult) : '';
-    const conCarte = cartelle.length > 0;
-    griglia.style.display = conCarte ? 'none' : 'grid';
-    cartelleBox.style.display = conCarte ? 'grid' : 'none';
-    if (conCarte) renderCartelle();
+  // ---- Cartelle dei giocatori e premi ----
+  const carteGiocatori = {};
+  const PREMI = [['Ambo', 2], ['Terno', 3], ['Quaterna', 4], ['Cinquina', 5], ['Tombola', 15]];
+
+  function calcolaPremi() {
+    const esiti = {};
+    const estratti = new Set();
+    const carte = Object.values(carteGiocatori);
+    for (const n of numeri) {
+      estratti.add(n);
+      for (const [nome, soglia] of PREMI) {
+        if (esiti[nome]) continue;
+        const vincitori = carte.filter(carta => {
+          const celle = carta.c.split(',').map(Number);
+          if (nome === 'Tombola') return celle.filter(v => v > 0).every(v => estratti.has(v));
+          let massimo = 0;
+          for (let r = 0; r < 3; r++) {
+            const usciti = celle.slice(r * 9, r * 9 + 9).filter(v => v > 0 && estratti.has(v)).length;
+            if (usciti > massimo) massimo = usciti;
+          }
+          return massimo >= soglia;
+        }).map(carta => carta.l);
+        if (vincitori.length) esiti[nome] = vincitori;
+      }
+    }
+    return esiti;
   }
 
+  function renderPremi() {
+    const esiti = calcolaPremi();
+    const box = document.getElementById('premi');
+    box.innerHTML = '';
+    const titolo = document.createElement('div');
+    titolo.className = 'titolo';
+    titolo.textContent = 'PREMI';
+    box.appendChild(titolo);
+    PREMI.forEach(([nome]) => {
+      const riga = document.createElement('div');
+      riga.textContent = nome + ': ' + (esiti[nome] ? esiti[nome].join(', ') : '–');
+      if (esiti[nome]) riga.className = 'vinto';
+      box.appendChild(riga);
+    });
+    const chiave = JSON.stringify(esiti);
+    if (sonoLive && ultimoEsito !== null) {
+      const vecchi = JSON.parse(ultimoEsito);
+      PREMI.forEach(([nome]) => {
+        if (esiti[nome] && !vecchi[nome]) annunciaPremio(nome, esiti[nome]);
+      });
+    }
+    ultimoEsito = chiave;
+  }
+
+  function ascoltaCarte() {
+    if (!CARTE) return;
+    const es = new EventSource(CARTE + '.json');
+    const gestisci = (ev) => {
+      if (ev.path === '/') {
+        Object.keys(carteGiocatori).forEach(k => delete carteGiocatori[k]);
+        if (ev.data) Object.keys(ev.data).forEach(k => { carteGiocatori[k] = ev.data[k]; });
+      } else {
+        const k = ev.path.slice(1);
+        if (ev.data === null) delete carteGiocatori[k];
+        else carteGiocatori[k] = ev.data;
+      }
+      renderPremi();
+    };
+    es.addEventListener('put', e => gestisci(JSON.parse(e.data)));
+    es.addEventListener('patch', e => gestisci(JSON.parse(e.data)));
+  }
+
+  // ---- Avvio ----
   const dot = document.getElementById('dot');
   const stato = document.getElementById('stato');
+  aggiorna();
   if (!TOPIC) {
     stato.textContent = "Aggiungi ?c=NOME_CANALE all'indirizzo";
   } else {
@@ -303,6 +397,7 @@
       dot.classList.toggle('on', ok);
       stato.textContent = ok ? 'collegato' : 'riconnessione…';
     });
+    ascoltaCarte();
   }
 </script>
 </body>
