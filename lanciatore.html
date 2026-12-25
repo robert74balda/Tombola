@@ -107,14 +107,24 @@
 
   async function invia(testo) {
     if (!BASE) { mostra("Manca il canale nell'indirizzo", false); return false; }
-    try {
-      const r = await fetch(BASE, { method: 'POST', body: testo });
-      if (!r.ok) throw new Error('http ' + r.status);
-      return true;
-    } catch (e) {
-      mostra('Errore di invio: ' + e.message, false);
-      return false;
+    // I numeri vengono ritentati (un doppione viene ignorato dal tabellone);
+    // annulla e nuova no, per non ripeterne l'effetto.
+    const tentativi = /^\d+$/.test(testo) ? 3 : 1;
+    for (let k = 1; k <= tentativi; k++) {
+      try {
+        const r = await fetch(BASE, { method: 'POST', body: testo });
+        if (!r.ok) throw new Error('http ' + r.status);
+        return true;
+      } catch (e) {
+        if (k === tentativi) {
+          mostra('Invio non riuscito, riprova tra qualche secondo', false);
+          return false;
+        }
+        mostra('Connessione lenta, nuovo tentativo…', false);
+        await new Promise(res => setTimeout(res, 3000 * k));
+      }
     }
+    return false;
   }
 
   f.addEventListener('submit', async (e) => {
